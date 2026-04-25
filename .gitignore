@@ -1,0 +1,20 @@
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor noise
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Local test artifacts
+node_modules/
+*.log
+.env
+.env.local
+
+# Netlify build artifacts (none expected, but just in case)
+.netlify/

@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>HEXARCH — Daily Duel</title>
+  <meta name="description" content="A 7-hex strategy duel. Same opening for everyone today. 10 minutes. No signup." />
+  <meta name="theme-color" content="#0e1116" />
+  <style>
+    /* === Reset & root ===================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    :root {
+      --bg: #0e1116;
+      --panel: #161a22;
+      --panel-2: #1f242e;
+      --text: #e6edf3;
+      --muted: #8b96a4;
+      --accent: #4cc2ff;
+      --black: #1c1f26;
+      --black-edge: #3a3f4b;
+      --white: #f0e8d4;
+      --white-edge: #c9bfa5;
+      --legal: #2ea44f;
+      --legal-cap: #d73a49;
+      --selected: #ff9f1a;
+      --home: #4cc2ff;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    a { color: var(--accent); }
+
+    /* === Header =========================================================== */
+    header { width: 100%; max-width: 520px; display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+    header h1 { margin: 0; font-size: 22px; letter-spacing: 0.12em; }
+    header .sub { color: var(--muted); font-size: 13px; }
+
+    /* === Status bar ======================================================= */
+    .status {
+      width: 100%; max-width: 520px;
+      background: var(--panel);
+      border: 1px solid #262b35;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .turn-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-weight: 600; letter-spacing: 0.04em;
+    }
+    .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #000; }
+    .swatch.black { background: var(--black); border-color: var(--black-edge); }
+    .swatch.white { background: var(--white); border-color: var(--white-edge); }
+    .echo-hint { font-size: 12px; color: var(--muted); margin-top: 4px; grid-column: 1 / -1; }
+
+    /* === Board ============================================================ */
+    .board-wrap {
+      width: 100%; max-width: 520px;
+      background: var(--panel);
+      border: 1px solid #262b35;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex; justify-content: center;
+    }
+    svg.board { width: 100%; height: auto; max-width: 480px; touch-action: manipulation; }
+    .hex {
+      fill: var(--panel-2);
+      stroke: #2c323d;
+      stroke-width: 1.2;
+      transition: fill 100ms ease;
+      cursor: pointer;
+    }
+    .hex:hover { fill: #2a313c; }
+    .hex.home { stroke: var(--home); stroke-width: 2; }
+    .hex.legal { fill: rgba(46, 164, 79, 0.55); }
+    .hex.legal-cap { fill: rgba(215, 58, 73, 0.6); }
+    .hex.selected { fill: rgba(255, 159, 26, 0.7); stroke: var(--selected); stroke-width: 2.5; }
+    .hex.last-from { fill: rgba(76, 194, 255, 0.20); }
+    .hex.last-to { fill: rgba(76, 194, 255, 0.35); }
+
+    .piece {
+      pointer-events: none;
+      text-anchor: middle;
+      dominant-baseline: central;
+      font-weight: 700;
+      font-family: ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+      letter-spacing: -0.02em;
+    }
+    .piece.black { fill: var(--black); stroke: var(--black-edge); stroke-width: 0.5; }
+    .piece.white { fill: var(--white); stroke: var(--white-edge); stroke-width: 0.5; }
+    .piece-bg {
+      pointer-events: none;
+      stroke-width: 1;
+    }
+    .piece-bg.black { fill: var(--black); stroke: var(--black-edge); }
+    .piece-bg.white { fill: var(--white); stroke: var(--white-edge); }
+    .piece-glyph.black { fill: var(--white); }
+    .piece-glyph.white { fill: var(--black); }
+
+    /* === Controls ========================================================= */
+    .controls {
+      width: 100%; max-width: 520px;
+      display: flex; gap: 8px; flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid #2c323d;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font: inherit; font-weight: 600;
+      cursor: pointer;
+      transition: background 80ms ease, border-color 80ms ease;
+    }
+    button:hover { background: #2a313c; border-color: #3a414e; }
+    button.primary { background: var(--accent); color: #001722; border-color: transparent; }
+    button.primary:hover { background: #6dceff; }
+
+    /* === Banner =========================================================== */
+    .banner {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      display: none;
+      align-items: center; justify-content: center;
+      padding: 24px;
+      z-index: 50;
+    }
+    .banner.show { display: flex; }
+    .banner-card {
+      background: var(--panel); border: 1px solid #262b35;
+      border-radius: 14px; padding: 24px; max-width: 380px; text-align: center;
+    }
+    .banner-card h2 { margin: 0 0 10px; font-size: 24px; letter-spacing: 0.05em; }
+    .banner-card p { color: var(--muted); margin: 8px 0 16px; }
+
+    /* === Rules panel ====================================================== */
+    .rules {
+      width: 100%; max-width: 520px;
+      background: var(--panel); border: 1px solid #262b35;
+      border-radius: 10px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+    .rules summary {
+      list-style: none; cursor: pointer;
+      padding: 12px 14px;
+      font-weight: 600;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .rules summary::-webkit-details-marker { display: none; }
+    .rules summary::after {
+      content: "▸"; transition: transform 120ms ease; color: var(--muted);
+    }
+    .rules[open] summary::after { transform: rotate(90deg); }
+    .rules-body { padding: 0 14px 14px; color: var(--text); font-size: 14px; }
+    .rules-body h3 { margin: 14px 0 4px; font-size: 14px; letter-spacing: 0.04em; }
+    .rules-body ol { margin: 0; padding-left: 20px; }
+    .rules-body li { margin-bottom: 6px; }
+    .rules-body code { background: #0a0d12; padding: 1px 5px; border-radius: 3px; font-size: 13px; }
+
+    footer { color: var(--muted); font-size: 12px; margin-top: 14px; max-width: 520px; text-align: center; }
+    footer a { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>HEXARCH</h1>
+    <div class="sub" id="dailyLabel">Daily Duel</div>
+  </header>
+
+  <div class="status" id="status">
+    <div class="turn-pill">
+      <span class="swatch" id="turnSwatch"></span>
+      <span id="turnLabel">Black to move</span>
+    </div>
+    <div id="ply" style="color: var(--muted); font-size: 13px;"></div>
+    <div class="echo-hint" id="echoHint"></div>
+  </div>
+
+  <div class="board-wrap">
+    <svg class="board" id="board" viewBox="0 0 480 460" aria-label="Hexarch board"></svg>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="newGame">↺ New game (today's seed)</button>
+    <button id="copyLink">🔗 Copy game URL</button>
+    <button id="undo" title="Take back last move">↶ Undo</button>
+  </div>
+
+  <details class="rules" id="rules">
+    <summary>How to play (under 90 seconds)</summary>
+    <div class="rules-body">
+      <h3>The pieces (4 each side)</h3>
+      <ol>
+        <li><b>Spire ★</b> — moves 1 hex, any direction. <i>If yours is captured or surrounded by 3+ enemy pieces, you lose.</i></li>
+        <li><b>Drift ▶</b> — slides any distance in a straight line until blocked. <i>Cannot capture.</i></li>
+        <li><b>Warden ⬢</b> — moves 1 hex; if onto an enemy, pushes them back one hex (or captures if no cell behind).</li>
+        <li><b>Echo ◈</b> — copies the movement rule of your opponent's last-moved piece. (First turn: defaults to Spire.)</li>
+      </ol>
+      <h3>Your turn</h3>
+      <ol>
+        <li>Tap one of your pieces to see its legal moves (green = move, red = capture).</li>
+        <li>Tap a highlighted hex to move there.</li>
+        <li>Black moves first. Then alternating.</li>
+      </ol>
+      <h3>Win in two ways</h3>
+      <ol>
+        <li><b>Conquest</b> — land your Spire on the opponent's home cell (the hex with the blue ring on their back row).</li>
+        <li><b>Encirclement</b> — get 3 of your pieces adjacent to the opponent's Spire.</li>
+      </ol>
+      <p style="color: var(--muted); margin-top: 12px;">Same opening for everyone playing today. Pass your phone, or share the URL with a friend — every URL is a save file.</p>
+    </div>
+  </details>
+
+  <footer>
+    <span id="seedLabel"></span> · <a href="https://github.com/puspak2n/hexarch" target="_blank" rel="noopener">source</a>
+  </footer>
+
+  <div class="banner" id="banner">
+    <div class="banner-card">
+      <h2 id="bannerTitle"></h2>
+      <p id="bannerSub"></p>
+      <button class="primary" id="bannerBtn">Play again</button>
+    </div>
+  </div>
+
+<script>
+/* ============================================================================
+ * HEXARCH — vanilla JS, single file
+ * Board: hex of radius 3 (37 cells), axial coords (q, r)
+ * Pieces: Spire, Drift, Warden, Echo (1 each per side)
+ * ========================================================================= */
+
+const RADIUS = 3;                       // 37-cell hex
+const HEX_SIZE = 32;                    // svg hex "size" (center→corner)
+const SQRT3 = Math.sqrt(3);
+const ORIGIN = { x: 240, y: 230 };      // svg center for board
+const HEX_DIRS = [
+  {dq:  1, dr:  0}, {dq:  1, dr: -1}, {dq:  0, dr: -1},
+  {dq: -1, dr:  0}, {dq: -1, dr:  1}, {dq:  0, dr:  1},
+];
+
+const HOME = {
+  black: { q: 0, r:  3 },               // bottom-right corner of bottom row
+  white: { q: 0, r: -3 },               // top-left corner of top row
+};
+
+const PIECE_GLYPH = { spire: "★", drift: "▶", warden: "⬢", echo: "◈" };
+const RULE_NAME = { spire: "Spire", drift: "Drift", warden: "Warden", echo: "Echo" };
+
+// ---------- Hex math --------------------------------------------------------
+const isValidHex = (q, r) =>
+  Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= RADIUS;
+
+function allHexes() {
+  const out = [];
+  for (let q = -RADIUS; q <= RADIUS; q++)
+    for (let r = -RADIUS; r <= RADIUS; r++)
+      if (isValidHex(q, r)) out.push({ q, r });
+  return out;
+}
+
+function hexToPixel(q, r) {
+  return {
+    x: ORIGIN.x + HEX_SIZE * SQRT3 * (q + r / 2),
+    y: ORIGIN.y + HEX_SIZE * 1.5 * r,
+  };
+}
+
+function hexCornerPoints(cx, cy, size) {
+  const pts = [];
+  for (let i = 0; i < 6; i++) {
+    const angle = Math.PI / 180 * (60 * i - 30); // pointy-top
+    pts.push([cx + size * Math.cos(angle), cy + size * Math.sin(angle)].map(n => n.toFixed(2)).join(","));
+  }
+  return pts.join(" ");
+}
+
+function neighbors(q, r) {
+  return HEX_DIRS
+    .map(d => ({ q: q + d.dq, r: r + d.dr }))
+    .filter(h => isValidHex(h.q, h.r));
+}
+
+const sameHex = (a, b) => a && b && a.q === b.q && a.r === b.r;
+
+// ---------- State -----------------------------------------------------------
+function emptyState() {
+  return {
+    pieces: [],                                // {owner, type, q, r}
+    turn: "black",                             // black moves first
+    lastRule: { black: null, white: null },    // effective rule used by each side's last piece
+    lastMove: null,                            // {fromQ, fromR, toQ, toR, owner, type}
+    ply: 0,
+    seed: null,                                // YYYY-MM-DD
+    history: [],                               // for undo
+  };
+}
+
+function pieceAt(state, q, r) {
+  return state.pieces.find(p => p.q === q && p.r === r);
+}
+
+function opponent(owner) { return owner === "black" ? "white" : "black"; }
+
+// ---------- Movement rules --------------------------------------------------
+function spireMoves(piece, state) {
+  const result = [];
+  for (const n of neighbors(piece.q, piece.r)) {
+    const occ = pieceAt(state, n.q, n.r);
+    if (!occ) result.push({ q: n.q, r: n.r, capture: null });
+    else if (occ.owner !== piece.owner) result.push({ q: n.q, r: n.r, capture: occ });
+  }
+  return result;
+}
+
+function driftMoves(piece, state) {
+  const result = [];
+  for (const dir of HEX_DIRS) {
+    let q = piece.q + dir.dq, r = piece.r + dir.dr;
+    while (isValidHex(q, r)) {
+      const occ = pieceAt(state, q, r);
+      if (occ) break;                    // blocked, no capture
+      result.push({ q, r, capture: null });
+      q += dir.dq; r += dir.dr;
+    }
+  }
+  return result;
+}
+
+function wardenMoves(piece, state) {
+  const result = [];
+  for (const dir of HEX_DIRS) {
+    const q = piece.q + dir.dq, r = piece.r + dir.dr;
+    if (!isValidHex(q, r)) continue;
+    const occ = pieceAt(state, q, r);
+    if (!occ) {
+      result.push({ q, r, capture: null });
+    } else if (occ.owner !== piece.owner) {
+      // Try to push enemy back along same direction
+      const pq = q + dir.dq, pr = r + dir.dr;
+      const pushable = isValidHex(pq, pr) && !pieceAt(state, pq, pr);
+      result.push({
+        q, r,
+        capture: pushable ? null : occ,
+        push: pushable ? { q: pq, r: pr, target: occ } : null,
+      });
+    }
+  }
+  return result;
+}
+
+function echoMoves(piece, state) {
+  const baseRule = state.lastRule[opponent(piece.owner)] || "spire";
+  if (baseRule === "spire")  return spireMoves(piece, state);
+  if (baseRule === "drift")  return driftMoves(piece, state);
+  if (baseRule === "warden") return wardenMoves(piece, state);
+  return spireMoves(piece, state); // safety fallback
+}
+
+function legalMoves(piece, state) {
+  if (piece.type === "spire")  return spireMoves(piece, state);
+  if (piece.type === "drift")  return driftMoves(piece, state);
+  if (piece.type === "warden") return wardenMoves(piece, state);
+  if (piece.type === "echo")   return echoMoves(piece, state);
+  return [];
+}
+
+function effectiveRuleOf(piece, state) {
+  if (piece.type !== "echo") return piece.type;
+  return state.lastRule[opponent(piece.owner)] || "spire";
+}
+
+// ---------- Apply move ------------------------------------------------------
+function applyMove(state, piece, target) {
+  const next = JSON.parse(JSON.stringify(state));
+  next.history.push(JSON.parse(JSON.stringify(state)));
+  if (next.history.length > 50) next.history.shift();
+
+  const moved = next.pieces.find(p => p.q === piece.q && p.r === piece.r && p.owner === piece.owner);
+
+  // Resolve push (warden) before move
+  if (target.push) {
+    const pushed = next.pieces.find(p => p.q === target.q && p.r === target.r);
+    if (pushed) { pushed.q = target.push.q; pushed.r = target.push.r; }
+  } else if (target.capture) {
+    next.pieces = next.pieces.filter(p =>
+      !(p.q === target.q && p.r === target.r && p.owner === target.capture.owner)
+    );
+  }
+
+  next.lastMove = { fromQ: piece.q, fromR: piece.r, toQ: target.q, toR: target.r, owner: piece.owner, type: piece.type };
+  moved.q = target.q;
+  moved.r = target.r;
+
+  next.lastRule[piece.owner] = effectiveRuleOf(piece, state);
+  next.turn = opponent(state.turn);
+  next.ply += 1;
+  return next;
+}
+
+// ---------- Win check -------------------------------------------------------
+function checkWin(state) {
+  const bs = state.pieces.find(p => p.owner === "black" && p.type === "spire");
+  const ws = state.pieces.find(p => p.owner === "white" && p.type === "spire");
+  if (!bs) return { winner: "white", reason: "Spire captured" };
+  if (!ws) return { winner: "black", reason: "Spire captured" };
+  if (bs.q === HOME.white.q && bs.r === HOME.white.r) return { winner: "black", reason: "Conquest" };
+  if (ws.q === HOME.black.q && ws.r === HOME.black.r) return { winner: "white", reason: "Conquest" };
+
+  const bsAdj = neighbors(bs.q, bs.r).filter(n => {
+    const o = pieceAt(state, n.q, n.r); return o && o.owner === "white";
+  }).length;
+  if (bsAdj >= 3) return { winner: "white", reason: "Encirclement" };
+
+  const wsAdj = neighbors(ws.q, ws.r).filter(n => {
+    const o = pieceAt(state, n.q, n.r); return o && o.owner === "black";
+  }).length;
+  if (wsAdj >= 3) return { winner: "black", reason: "Encirclement" };
+
+  if (state.ply >= 60) return { winner: "draw", reason: "Ply limit (60)" };
+  return null;
+}
+
+// ---------- Daily seed → opening --------------------------------------------
+async function dailySha256(date) {
+  const data = new TextEncoder().encode(date);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return new Uint8Array(buf);
+}
+
+function permuteThree(seedBytes) {
+  const arr = ["drift", "warden", "echo"];
+  // Fisher–Yates with seeded indices
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = seedBytes[i] % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function todayUTC() {
+  const d = new Date();
+  return d.getUTCFullYear() + "-" +
+    String(d.getUTCMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getUTCDate()).padStart(2, "0");
+}
+
+async function buildDailyOpening(seedDate) {
+  const seed = await dailySha256(seedDate);
+  const perm = permuteThree(seed);
+  const s = emptyState();
+  s.seed = seedDate;
+
+  // Black home is (0, 3); back row r=3 has 4 cells: q ∈ [-3, 0]
+  // Spire on home, other 3 pieces on the rest of the back row.
+  s.pieces.push({ owner: "black", type: "spire", q: HOME.black.q, r: HOME.black.r });
+  s.pieces.push({ owner: "black", type: perm[0], q: -1, r:  3 });
+  s.pieces.push({ owner: "black", type: perm[1], q: -2, r:  3 });
+  s.pieces.push({ owner: "black", type: perm[2], q: -3, r:  3 });
+
+  // White home is (0, -3); back row r=-3 has 4 cells: q ∈ [0, 3]
+  s.pieces.push({ owner: "white", type: "spire", q: HOME.white.q, r: HOME.white.r });
+  s.pieces.push({ owner: "white", type: perm[0], q:  1, r: -3 });
+  s.pieces.push({ owner: "white", type: perm[1], q:  2, r: -3 });
+  s.pieces.push({ owner: "white", type: perm[2], q:  3, r: -3 });
+  return s;
+}
+
+// ---------- URL state encoding ----------------------------------------------
+// Compact JSON, then base64url. Tiny enough for any URL.
+function encodeStateToHash(state) {
+  const slim = {
+    p: state.pieces.map(x => [x.owner[0], x.type[0], x.q, x.r]),
+    t: state.turn[0],
+    lr: [state.lastRule.black ? state.lastRule.black[0] : 0,
+         state.lastRule.white ? state.lastRule.white[0] : 0],
+    lm: state.lastMove
+      ? [state.lastMove.fromQ, state.lastMove.fromR, state.lastMove.toQ, state.lastMove.toR, state.lastMove.owner[0], state.lastMove.type[0]]
+      : 0,
+    pl: state.ply,
+    s: state.seed,
+  };
+  const json = JSON.stringify(slim);
+  const b64 = btoa(json).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+  return b64;
+}
+
+function decodeHashToState(hash) {
+  try {
+    const padded = hash.replace(/-/g, "+").replace(/_/g, "/");
+    const json = atob(padded);
+    const slim = JSON.parse(json);
+    const inflateRule = c => ({ s: "spire", d: "drift", w: "warden", e: "echo" }[c] || null);
+    const inflateOwner = c => c === "b" ? "black" : "white";
+    const inflateType = c => ({ s: "spire", d: "drift", w: "warden", e: "echo" }[c]);
+    const s = emptyState();
+    s.pieces = slim.p.map(([o, t, q, r]) => ({ owner: inflateOwner(o), type: inflateType(t), q, r }));
+    s.turn = inflateOwner(slim.t);
+    s.lastRule = { black: inflateRule(slim.lr[0]), white: inflateRule(slim.lr[1]) };
+    s.lastMove = slim.lm ? {
+      fromQ: slim.lm[0], fromR: slim.lm[1], toQ: slim.lm[2], toR: slim.lm[3],
+      owner: inflateOwner(slim.lm[4]), type: inflateType(slim.lm[5]),
+    } : null;
+    s.ply = slim.pl;
+    s.seed = slim.s;
+    return s;
+  } catch (e) {
+    return null;
+  }
+}
+
+// ---------- UI --------------------------------------------------------------
+const SVG_NS = "http://www.w3.org/2000/svg";
+const board = document.getElementById("board");
+
+let state = emptyState();
+let selected = null; // {q, r}
+let legalCache = []; // computed for selected piece
+
+function renderBoard() {
+  // Clear
+  while (board.firstChild) board.removeChild(board.firstChild);
+
+  // 1) Hex polygons
+  for (const h of allHexes()) {
+    const { x, y } = hexToPixel(h.q, h.r);
+    const poly = document.createElementNS(SVG_NS, "polygon");
+    poly.setAttribute("points", hexCornerPoints(x, y, HEX_SIZE - 1.5));
+    poly.setAttribute("class", hexClass(h));
+    poly.dataset.q = h.q; poly.dataset.r = h.r;
+    poly.addEventListener("click", () => onCellClick(h.q, h.r));
+    board.appendChild(poly);
+  }
+
+  // 2) Pieces (background disc + glyph)
+  for (const p of state.pieces) {
+    const { x, y } = hexToPixel(p.q, p.r);
+    const disc = document.createElementNS(SVG_NS, "circle");
+    disc.setAttribute("cx", x); disc.setAttribute("cy", y); disc.setAttribute("r", HEX_SIZE * 0.62);
+    disc.setAttribute("class", "piece-bg " + p.owner);
+    board.appendChild(disc);
+
+    const glyph = document.createElementNS(SVG_NS, "text");
+    glyph.setAttribute("x", x); glyph.setAttribute("y", y + 1);
+    glyph.setAttribute("font-size", p.type === "spire" ? 28 : 24);
+    glyph.setAttribute("class", "piece-glyph " + p.owner);
+    glyph.setAttribute("text-anchor", "middle");
+    glyph.setAttribute("dominant-baseline", "central");
+    glyph.textContent = PIECE_GLYPH[p.type];
+    board.appendChild(glyph);
+  }
+
+  updateStatus();
+}
+
+function hexClass(h) {
+  let cls = "hex";
+  if (sameHex(HOME.black, h) || sameHex(HOME.white, h)) cls += " home";
+  if (selected && sameHex(selected, h)) cls += " selected";
+  if (legalCache.some(m => m.q === h.q && m.r === h.r)) {
+    const move = legalCache.find(m => m.q === h.q && m.r === h.r);
+    cls += (move.capture || move.push) ? " legal-cap" : " legal";
+  }
+  if (state.lastMove) {
+    if (state.lastMove.fromQ === h.q && state.lastMove.fromR === h.r) cls += " last-from";
+    if (state.lastMove.toQ === h.q && state.lastMove.toR === h.r) cls += " last-to";
+  }
+  return cls;
+}
+
+function updateStatus() {
+  const turnLabel = document.getElementById("turnLabel");
+  const turnSwatch = document.getElementById("turnSwatch");
+  turnSwatch.className = "swatch " + state.turn;
+  turnLabel.textContent = (state.turn === "black" ? "Black" : "White") + " to move" +
+    (state.ply === 0 ? "  (turn 1)" : "");
+  document.getElementById("ply").textContent = "ply " + state.ply;
+
+  const mySide = state.turn;
+  const oppRule = state.lastRule[opponent(mySide)];
+  const echoMyLabel = oppRule ? RULE_NAME[oppRule] : "Spire (no opp move yet)";
+  document.getElementById("echoHint").textContent = "Your Echo would move as: " + echoMyLabel;
+
+  document.getElementById("dailyLabel").textContent = "Daily Duel — " + (state.seed || todayUTC());
+  document.getElementById("seedLabel").textContent = "Seed " + (state.seed || todayUTC());
+}
+
+function onCellClick(q, r) {
+  const occ = pieceAt(state, q, r);
+  // Selecting / re-selecting your own piece
+  if (occ && occ.owner === state.turn) {
+    selected = { q, r };
+    legalCache = legalMoves(occ, state);
+    renderBoard();
+    return;
+  }
+  // Trying to move
+  if (selected) {
+    const move = legalCache.find(m => m.q === q && m.r === r);
+    if (move) {
+      const piece = pieceAt(state, selected.q, selected.r);
+      state = applyMove(state, piece, move);
+      selected = null; legalCache = [];
+      writeHash();
+      renderBoard();
+      const result = checkWin(state);
+      if (result) showBanner(result);
+      return;
+    }
+  }
+  selected = null; legalCache = [];
+  renderBoard();
+}
+
+function showBanner(result) {
+  const b = document.getElementById("banner");
+  const t = document.getElementById("bannerTitle");
+  const s = document.getElementById("bannerSub");
+  if (result.winner === "draw") {
+    t.textContent = "Draw";
+    s.textContent = result.reason;
+  } else {
+    t.textContent = (result.winner === "black" ? "Black" : "White") + " wins";
+    s.textContent = result.reason + " · " + state.ply + " plies";
+  }
+  b.classList.add("show");
+}
+
+function writeHash() {
+  history.replaceState(null, "", "#g=" + encodeStateToHash(state));
+}
+
+async function readHashOrNew() {
+  const h = location.hash;
+  if (h.startsWith("#g=")) {
+    const decoded = decodeHashToState(h.slice(3));
+    if (decoded) { state = decoded; return; }
+  }
+  state = await buildDailyOpening(todayUTC());
+  writeHash();
+}
+
+// ---------- Wire up ---------------------------------------------------------
+document.getElementById("newGame").addEventListener("click", async () => {
+  state = await buildDailyOpening(todayUTC());
+  selected = null; legalCache = [];
+  document.getElementById("banner").classList.remove("show");
+  writeHash(); renderBoard();
+});
+
+document.getElementById("copyLink").addEventListener("click", async () => {
+  const url = location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+    const btn = document.getElementById("copyLink");
+    const old = btn.textContent;
+    btn.textContent = "✓ Copied — paste in Discord";
+    setTimeout(() => btn.textContent = old, 1800);
+  } catch (e) {
+    prompt("Copy this URL:", url);
+  }
+});
+
+document.getElementById("undo").addEventListener("click", () => {
+  if (state.history && state.history.length > 0) {
+    state = state.history[state.history.length - 1];
+    selected = null; legalCache = [];
+    document.getElementById("banner").classList.remove("show");
+    writeHash(); renderBoard();
+  }
+});
+
+document.getElementById("bannerBtn").addEventListener("click", async () => {
+  state = await buildDailyOpening(todayUTC());
+  selected = null; legalCache = [];
+  document.getElementById("banner").classList.remove("show");
+  writeHash(); renderBoard();
+});
+
+window.addEventListener("hashchange", async () => {
+  await readHashOrNew();
+  selected = null; legalCache = [];
+  renderBoard();
+});
+
+(async () => {
+  await readHashOrNew();
+  renderBoard();
+})();
+</script>
+</body>
+</html>
